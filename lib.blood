@@ -1,0 +1,9 @@
+namespace slug
+
+pub fn greet() -> str {
+    "hello from slug\n"
+}
+
+test "greets" {
+    assert greet() == "hello from slug\n"
+}

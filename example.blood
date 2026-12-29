@@ -1,0 +1,12 @@
+namespace slug
+
+/// The title the README slugs, in both scripts.
+pub fn titles() -> str {
+    let out = ""
+    out.push(slug("Blood 0.0.26 - release notes"))
+    out.push("\n")
+    out.push(slug("تقرير الأسبوع عن الأداء"))
+    out.push("\n")
+    out.push(slug("Café, Crème & Straße"))
+    out
+}

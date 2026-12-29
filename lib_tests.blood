@@ -1,0 +1,72 @@
+namespace slug
+
+test "a plain title becomes a slug" {
+    assert slug("Hello, World!") == "hello-world"
+    assert slug("  Hello   World  ") == "hello-world"
+    assert slug("Blood 0.0.26 - release notes") == "blood-0-0-26-release-notes"
+}
+
+test "an apostrophe joins instead of splitting" {
+    assert slug("O'Brien") == "obrien"
+    assert slug("it's a test") == "its-a-test"
+}
+
+test "latin accents are folded" {
+    assert slug("Café au lait") == "cafe-au-lait"
+    assert slug("Über Straße") == "uber-strasse"
+    assert slug("Crème brûlée") == "creme-brulee"
+}
+
+test "arabic is kept, not thrown away" {
+    assert slug("تقرير الأسبوع") == "تقرير-الأسبوع"
+    assert slug("مرحبا بالعالم") == "مرحبا-بالعالم"
+}
+
+test "harakat and tatweel are dropped" {
+    assert slug("مُحَمَّد") == "محمد"
+    assert slug("مـــدونة") == "مدونة"
+}
+
+test "arabic-indic digits become latin digits" {
+    assert slug("٢٠٢٦") == "2026"
+    assert slug("تقرير ٢٠٢٦") == "تقرير-2026"
+}
+
+test "mixed arabic and latin stays readable" {
+    assert slug("Blood بالعربي 2026") == "blood-بالعربي-2026"
+}
+
+test "punctuation and symbols become one separator" {
+    assert slug("a!!!b???c") == "a-b-c"
+    assert slug("<<>>") == ""
+    assert slug("") == ""
+    assert slug("---") == ""
+}
+
+test "case is kept when asked" {
+    let o = Options.dash()
+    o.keep_case = true
+    assert slug_with("Hello World", o) == "Hello-World"
+}
+
+test "the separator can be changed" {
+    assert slug_with("Hello World", Options.underscore()) == "hello_world"
+}
+
+test "a long slug stops at the byte limit and does not end on a separator" {
+    let o = Options.dash()
+    o.max_bytes = 11
+    let cut = slug_with("hello wonderful world", o)
+    assert cut.len() <= 11
+    assert !cut.ends_with("-")
+    assert cut == "hello"
+}
+
+test "a slug never starts or ends with a separator" {
+    assert slug(" hello ") == "hello"
+    assert slug("hello, ") == "hello"
+}
+
+test "an emoji is dropped" {
+    assert slug("hello 🙂 world") == "hello-world"
+}

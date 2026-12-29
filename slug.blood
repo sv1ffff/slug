@@ -1,0 +1,179 @@
+namespace slug
+
+/// How a slug is built.
+pub struct Options {
+    pub separator: str,
+    pub keep_case: bool,
+    pub max_bytes: u64,
+}
+
+pub fn Options.dash() -> Options {
+    Options { separator: "-", keep_case: false, max_bytes: 0 }
+}
+
+pub fn Options.underscore() -> Options {
+    Options { separator: "_", keep_case: false, max_bytes: 0 }
+}
+
+/// A url slug from a title: `Hello, World!` becomes `hello-world`.
+///
+/// Arabic is kept, not thrown away, so `تقرير الأسبوع` becomes
+/// `تقرير-الأسبوع`. Harakat and tatweel are dropped, Arabic-Indic digits
+/// become 0 to 9, and Latin accents are folded.
+pub fn slug(text: str) -> str {
+    slug_with(text, Options.dash())
+}
+
+pub fn slug_with(text: str, o: Options) -> str {
+    let words = Vec.new<str>()
+    let word = ""
+    for cp in scalars(text) {
+        if cp == 39 || is_dropped(cp) {
+            continue
+        }
+        let piece = piece_of(cp, o.keep_case)
+        if piece.is_empty() {
+            if !word.is_empty() {
+                words.push(word.clone())
+                word = ""
+            }
+            continue
+        }
+        word.push(piece)
+    }
+    if !word.is_empty() {
+        words.push(word.clone())
+    }
+    let out = ""
+    let sep_len = o.separator.len()
+    let first = true
+    for w in words {
+        let need = if first { w.len() } else { w.len() + sep_len }
+        if o.max_bytes > 0 && out.len() + need > o.max_bytes {
+            break
+        }
+        if !first {
+            out.push(o.separator)
+        }
+        out.push(w)
+        first = false
+    }
+    out
+}
+
+/// Marks that carry no sound in a url, and leave no gap behind them.
+fn is_dropped(cp: u32) -> bool {
+    if cp >= 1611 && cp <= 1618 {
+        return true
+    }
+    if cp == 1600 || cp == 8203 || cp == 8204 || cp == 8205 {
+        return true
+    }
+    false
+}
+
+/// The text as a list of code points.
+pub fn scalars(text: str) -> Vec<u32> {
+    let out = Vec.new<u32>()
+    let i: u64 = 0
+    let len = text.len()
+    while i < len {
+        let b = text.byte(i)
+        if b < 128 {
+            out.push(b.to_u64().to_u32())
+            i += 1
+        } else if b >= 240 && i + 3 < len {
+            let cp = ((b - 240).to_u64() << 18)
+                | ((text.byte(i + 1) - 128).to_u64() << 12)
+                | ((text.byte(i + 2) - 128).to_u64() << 6)
+                | (text.byte(i + 3) - 128).to_u64()
+            out.push(cp.to_u32())
+            i += 4
+        } else if b >= 224 && i + 2 < len {
+            let cp = ((b - 224).to_u64() << 12)
+                | ((text.byte(i + 1) - 128).to_u64() << 6)
+                | (text.byte(i + 2) - 128).to_u64()
+            out.push(cp.to_u32())
+            i += 3
+        } else if b >= 192 && i + 1 < len {
+            let cp = ((b - 192).to_u64() << 6) | (text.byte(i + 1) - 128).to_u64()
+            out.push(cp.to_u32())
+            i += 2
+        } else {
+            i += 1
+        }
+    }
+    out
+}
+
+/// What one code point contributes: text to keep, or "" for a break.
+fn piece_of(cp: u32, keep_case: bool) -> str {
+    if cp == 223 {
+        return "ss"
+    }
+    if cp >= 65 && cp <= 90 {
+        let lower = cp + 32
+        return scalar_text(if keep_case { cp } else { lower })
+    }
+    if (cp >= 48 && cp <= 57) || (cp >= 97 && cp <= 122) {
+        return scalar_text(cp)
+    }
+    // arabic-indic digits
+    if cp >= 1632 && cp <= 1641 {
+        return scalar_text(cp - 1632 + 48)
+    }
+    // the arabic letters themselves
+    if cp >= 1568 && cp <= 1610 {
+        return scalar_text(cp)
+    }
+    if cp >= 1649 && cp <= 1785 {
+        return scalar_text(cp)
+    }
+    let folded = fold_latin(cp)
+    if folded > 0 {
+        return scalar_text(folded)
+    }
+    ""
+}
+
+fn scalar_text(cp: u32) -> str {
+    let out = ""
+    out.push_scalar(cp)
+    out
+}
+
+/// Common Latin letters with accents, folded to the letter underneath.
+fn fold_latin(cp: u32) -> u32 {
+    let lower = if cp >= 192 && cp <= 221 && cp != 215 { cp + 32 } else { cp }
+    if lower == 223 {
+        return 0
+    }
+    let base = if lower >= 224 && lower <= 229 {
+        97
+    } else if lower == 230 {
+        97
+    } else if lower == 231 {
+        99
+    } else if lower >= 232 && lower <= 235 {
+        101
+    } else if lower >= 236 && lower <= 239 {
+        105
+    } else if lower == 240 {
+        100
+    } else if lower == 241 {
+        110
+    } else if lower >= 242 && lower <= 246 {
+        111
+    } else if lower == 248 {
+        111
+    } else if lower >= 249 && lower <= 252 {
+        117
+    } else if lower == 253 || lower == 255 {
+        121
+    } else if lower >= 225 && lower <= 229 {
+        97
+    } else {
+        0
+    }
+    base
+}
