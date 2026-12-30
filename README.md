@@ -1,5 +1,7 @@
 # slug
 
+[![BloodPkg](https://bloodpkg.org/badge/sv1ffff/slug.svg)](https://bloodpkg.org/pkg/sv1ffff/slug/)
+
 Turns a title into a url slug, and keeps Arabic readable instead of dropping
 it.
 
